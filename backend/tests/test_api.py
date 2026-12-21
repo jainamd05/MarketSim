@@ -69,6 +69,14 @@ def test_events_pagination_and_dashboard_endpoints(client):
     assert client.get("/api/analyses/nope/report").status_code == 404
 
 
+def test_public_host_does_not_list_analyses(tmp_path):
+    with TestClient(create_app(make_settings(tmp_path, list_analyses=False))) as c:
+        aid = run_demo(c)
+        assert c.get("/api/analyses").json() == [] and c.get("/api/config").json()["list_analyses"] is False
+        assert c.get(f"/api/analyses/{aid}").json()["status"] == "completed"
+        c.app.state.db.dispose()
+
+
 def test_what_if_recomputes_without_serpapi_calls(client, db):
     aid = run_demo(client)
     data = client.get(f"/api/analyses/{aid}/strategies").json()

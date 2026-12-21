@@ -91,6 +91,7 @@ into the frontend.
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | – | Paid LLM providers. |
 | `GROQ_API_KEY` / `GEMINI_API_KEY` | – | Free-tier-friendly providers (OpenAI-compatible endpoints). |
 | `DATABASE_URL` | `sqlite:///./marketsim.db` | Relative paths resolve from `backend/`. |
+| `LIST_ANALYSES` | `true` | `false` hides the recent-analyses list; use it on a public host. |
 | `CORS_ORIGINS` | `http://localhost:5173,…` | Allowed browser origins. |
 
 **API keys needed for live mode:** only `SERPAPI_API_KEY`. An LLM key is optional – without one, strategies come
@@ -98,10 +99,17 @@ from a transparent rule-based generator (labelled *deterministic* everywhere). W
 narrative and bounded assumptions; output is validated against Pydantic schemas, falls back honestly on failure, and
 **never** computes financial results.
 
+## Deployment
+
+The frontend runs on Vercel ([`vercel.json`](vercel.json)) and the backend on Render ([`render.yaml`](render.yaml)).
+Vercel proxies `/api/*` to the Render URL in `vercel.json`, so update it there if the backend moves. Both redeploy on
+every push to `main`. On Render's free plan the backend sleeps after 15 idle minutes, takes about a minute to wake, and
+loses its SQLite data each time.
+
 ## Running tests
 
 ```bash
-# Backend – 101 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
+# Backend – 102 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
 cd backend
 .venv/bin/python -m pytest          # Windows: .venv\Scripts\python -m pytest
 

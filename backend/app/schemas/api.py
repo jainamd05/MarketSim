@@ -31,6 +31,7 @@ class ConfigResponse(BaseModel):
     demo_mode_setting: str
     serpapi_configured: bool
     live_available: bool
+    list_analyses: bool
     llm_provider: str
     llm_enabled: bool
     llm_model: str | None

@@ -102,6 +102,7 @@ export interface AppConfig {
   demo_mode_setting: string;
   serpapi_configured: boolean;
   live_available: boolean;
+  list_analyses: boolean;
   llm_provider: string;
   llm_enabled: boolean;
   llm_model: string | null;

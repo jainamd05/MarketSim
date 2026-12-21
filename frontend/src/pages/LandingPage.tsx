@@ -154,7 +154,7 @@ export function LandingPage() {
             </li>
           ))}
         </ol>
-        <div className="mt-8 grid gap-4 lg:grid-cols-2">
+        <div className="mt-8 grid gap-4 lg:auto-cols-fr lg:grid-flow-col">
           <Card className="p-5">
             <h3 className="flex items-center gap-2 font-semibold"><BarChart3 className="h-4 w-4 text-accent" /> SerpApi engines used</h3>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -164,26 +164,28 @@ export function LandingPage() {
             </div>
             <p className="mt-3 text-xs text-ink-3">All requests originate from the Python backend through one gateway with an engine allowlist, caching, de-duplication, retries and a request budget.</p>
           </Card>
-          <Card className="p-5">
-            <h3 className="font-semibold">Recent analyses on this machine</h3>
-            {recent.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-3">None yet. Run the demo profile to create the first one.</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-border text-sm">
-                {recent.map((r) => (
-                  <li key={r.id} className="flex items-center justify-between gap-3 py-2">
-                    <Link to={`/analysis/${r.id}`} className="truncate text-ink-2 hover:text-ink">
-                      {r.category.replace(/_/g, " ")} · {r.business_type}
-                    </Link>
-                    <span className="flex shrink-0 items-center gap-2 text-xs text-ink-3">
-                      <Badge variant={r.mode === "demo" ? "warning" : "good"}>{r.mode}</Badge>
-                      {r.status} · {dateTime(r.created_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          {config?.list_analyses && (
+            <Card className="p-5">
+              <h3 className="font-semibold">Recent analyses on this machine</h3>
+              {recent.length === 0 ? (
+                <p className="mt-3 text-sm text-ink-3">None yet. Run the demo profile to create the first one.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-border text-sm">
+                  {recent.map((r) => (
+                    <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                      <Link to={`/analysis/${r.id}`} className="truncate text-ink-2 hover:text-ink">
+                        {r.category.replace(/_/g, " ")} · {r.business_type}
+                      </Link>
+                      <span className="flex shrink-0 items-center gap-2 text-xs text-ink-3">
+                        <Badge variant={r.mode === "demo" ? "warning" : "good"}>{r.mode}</Badge>
+                        {r.status} · {dateTime(r.created_at)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
         </div>
       </section>
     </div>

@@ -64,7 +64,8 @@ def config(request: Request) -> ConfigResponse:
     s = _settings(request)
     return ConfigResponse(
         default_data_mode=s.default_data_mode, demo_mode_setting=s.demo_mode, serpapi_configured=s.has_serpapi_key,
-        live_available=s.has_serpapi_key and s.demo_mode != "true", llm_provider=s.llm_provider, llm_enabled=s.llm_enabled,
+        live_available=s.has_serpapi_key and s.demo_mode != "true", list_analyses=s.list_analyses,
+        llm_provider=s.llm_provider, llm_enabled=s.llm_enabled,
         llm_model=(s.llm_model or DEFAULT_MODELS.get(s.llm_provider)) if s.llm_enabled else None,
         max_serpapi_requests_per_analysis=s.max_serpapi_requests_per_analysis,
         serpapi_cache_ttl_seconds=s.serpapi_cache_ttl_seconds, fixture_version=s.fixture_version,
@@ -136,6 +137,8 @@ def create_analysis(body: AnalysisCreate, request: Request) -> AnalysisCreated:
 
 @router.get("/analyses", response_model=list[AnalysisListItem])
 def list_analyses(request: Request, limit: int = Query(20, ge=1, le=100)) -> list[AnalysisListItem]:
+    if not _settings(request).list_analyses:
+        return []
     with _db(request).session() as s:
         runs = s.scalars(select(models.AnalysisRun).order_by(models.AnalysisRun.created_at.desc()).limit(limit)).all()
         return [AnalysisListItem(id=r.id, mode=r.mode, status=r.status, created_at=r.created_at,

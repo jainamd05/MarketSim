@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: marketsim-ai-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: LIST_ANALYSES
+        value: "false"
