@@ -118,7 +118,8 @@ SerpApi key there does not let visitors spend its quota.
 ## Running tests
 
 GitHub Actions runs both suites on every push ([`tests.yml`](.github/workflows/tests.yml)). Vercel runs
-the frontend tests before each build, and `render.yaml` tells Render to deploy only after the checks pass.
+the frontend tests before each build, and `render.yaml` tells Render to deploy only after the checks pass. A push
+that changes `render.yaml` itself is the exception: Render deploys it immediately.
 
 ```bash
 # Backend – 109 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
