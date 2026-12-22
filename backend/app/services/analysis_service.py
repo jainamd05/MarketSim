@@ -4,7 +4,10 @@ for a local MVP, and progress is persisted so the browser can poll or stream it.
 from __future__ import annotations
 
 import logging
+import threading
+import time
 import traceback
+from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
@@ -24,8 +27,17 @@ from app.serpapi.gateway import FixtureStore, ResponseCache, SerpApiGateway, Syn
 
 log = logging.getLogger("marketsim.service")
 
+# shortcut: limits live in this process's memory, move them to a shared store before running more than one process.
+MAX_PER_CLIENT = 10
+WINDOW_SECONDS = 600
+MAX_PENDING = 20
+
 
 class AnalysisModeError(ValueError):
+    pass
+
+
+class RateLimitError(Exception):
     pass
 
 
@@ -38,6 +50,8 @@ class AnalysisService:
         self.llm_transport = llm_transport
         self.executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="analysis")
         self.futures: dict[str, Future] = {}
+        self.recent: deque[tuple[float, str]] = deque()
+        self.admit_lock = threading.Lock()
 
     # --------------------------------------------------------------- create
     def resolve_mode(self, requested: str | None) -> str:
@@ -47,6 +61,21 @@ class AnalysisService:
         if mode == "live" and self.settings.demo_mode == "true":
             raise AnalysisModeError("The server is configured with DEMO_MODE=true; LIVE analyses are disabled.")
         return mode
+
+    def admit(self, client: str) -> None:
+        """Count one new analysis for ``client``, or raise when they or the shared queue are at the limit.
+
+        Hold ``admit_lock`` from here until ``create`` returns, or simultaneous requests can overfill the queue.
+        """
+        now = time.monotonic()
+        while self.recent and now - self.recent[0][0] > WINDOW_SECONDS:
+            self.recent.popleft()
+        if sum(c == client for _, c in self.recent) >= MAX_PER_CLIENT:
+            raise RateLimitError(f"You can start {MAX_PER_CLIENT} analyses every {WINDOW_SECONDS // 60} minutes. "
+                                 "Please try again later.")
+        if sum(not f.done() for f in self.futures.values()) >= MAX_PENDING:
+            raise RateLimitError("The server is busy with other analyses. Please try again in a minute.")
+        self.recent.append((now, client))
 
     def create(self, profile_id: str, requested_mode: str | None, budget: int | None = None) -> str:
         mode = self.resolve_mode(requested_mode)

@@ -3,6 +3,7 @@ and the LLM adapter path (mocked)."""
 from __future__ import annotations
 
 import json
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import httpx
 from sqlalchemy import func, select
@@ -10,6 +11,7 @@ from sqlalchemy import func, select
 from app import models
 from app.db import Database
 from app.main import create_app
+from app.services import analysis_service
 from fastapi.testclient import TestClient
 from tests.conftest import make_settings, run_demo
 
@@ -50,6 +52,45 @@ def test_live_mode_requires_key(client, demo_profile_json):
     assert r.status_code == 400 and r.json()["error"]["code"] == "mode_unavailable"
     r = client.post("/api/analyses", json={"profile_id": "0" * 32})
     assert r.status_code == 404
+
+
+def test_new_analyses_are_limited_per_visitor(client, demo_profile_json, monkeypatch):
+    monkeypatch.setattr(analysis_service, "MAX_PER_CLIENT", 2)
+    pid = client.post("/api/profiles", json={"profile": demo_profile_json}).json()["profile"]["id"]
+
+    def start(forwarded_for: str):
+        return client.post("/api/analyses", json={"profile_id": pid}, headers={"X-Forwarded-For": forwarded_for})
+
+    # Same visitor through different proxies still counts as one visitor.
+    assert [start(f"203.0.113.1, 10.0.0.{n}").status_code for n in range(3)] == [202, 202, 429]
+    assert start("203.0.113.1").json()["error"]["code"] == "rate_limited"
+    assert start("203.0.113.2").status_code == 202
+    monkeypatch.setattr(analysis_service, "WINDOW_SECONDS", -1)  # every earlier start is now outside the window
+    assert start("203.0.113.1").status_code == 202
+
+
+def test_new_analyses_are_refused_while_the_queue_is_full(client, monkeypatch):
+    monkeypatch.setattr(analysis_service, "MAX_PENDING", 1)
+    pending: Future = Future()
+    client.app.state.service.futures["busy"] = pending
+    r = client.post("/api/analyses", json={"profile_id": "0" * 32})
+    assert r.status_code == 429 and "busy" in r.json()["error"]["message"]
+    pending.set_result(None)
+    run_demo(client)
+
+
+def test_simultaneous_requests_cannot_overfill_the_queue(tmp_path, demo_profile_json, monkeypatch):
+    monkeypatch.setattr(analysis_service, "MAX_PENDING", 5)
+    with TestClient(create_app(make_settings(tmp_path, inline_analysis=False))) as c:
+        monkeypatch.setattr(c.app.state.service.executor, "submit", lambda *_: Future())  # never finishes
+        pid = c.post("/api/profiles", json={"profile": demo_profile_json}).json()["profile"]["id"]
+
+        def start(n: int) -> int:
+            return c.post("/api/analyses", json={"profile_id": pid}, headers={"X-Forwarded-For": f"203.0.113.{n}"}).status_code
+
+        with ThreadPoolExecutor(20) as pool:
+            assert sorted(pool.map(start, range(40))) == [202] * 5 + [429] * 35
+        c.app.state.db.dispose()
 
 
 def test_events_pagination_and_dashboard_endpoints(client):

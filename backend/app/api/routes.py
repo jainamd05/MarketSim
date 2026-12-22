@@ -18,7 +18,7 @@ from app.schemas.api import (
 )
 from app.schemas.profile import BusinessProfile, ProfileCreate, demo_profile
 from app.serpapi.gateway import ENGINE_ALLOWLIST, FixtureStore
-from app.services.analysis_service import AnalysisModeError
+from app.services.analysis_service import AnalysisModeError, RateLimitError
 from app.simulation.engine import run_simulation
 
 VERSION = "0.1.0"
@@ -124,12 +124,19 @@ def update_profile(profile_id: str, body: ProfileCreate, request: Request) -> Pr
 @router.post("/analyses", response_model=AnalysisCreated, status_code=status.HTTP_202_ACCEPTED)
 def create_analysis(body: AnalysisCreate, request: Request) -> AnalysisCreated:
     service = request.app.state.service
+    # Vercel puts the visitor's IP first. Direct callers can fake it, so the service also caps the shared queue.
+    peer = request.client.host if request.client else ""
+    client = request.headers.get("x-forwarded-for", peer).split(",")[0].strip()
     try:
-        analysis_id = service.create(body.profile_id, body.mode, body.request_budget)
+        with service.admit_lock:
+            service.admit(client)
+            analysis_id = service.create(body.profile_id, body.mode, body.request_budget)
     except KeyError:
         raise HTTPException(404, detail={"code": "profile_not_found", "message": f"Profile '{body.profile_id}' not found."})
     except AnalysisModeError as exc:
         raise HTTPException(400, detail={"code": "mode_unavailable", "message": str(exc)})
+    except RateLimitError as exc:
+        raise HTTPException(429, detail={"code": "rate_limited", "message": str(exc)})
     with _db(request).session() as s:
         run = s.get(models.AnalysisRun, analysis_id)
         return AnalysisCreated(analysis_id=analysis_id, mode=run.mode, status=run.status)

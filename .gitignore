@@ -22,6 +22,9 @@ frontend/dist/
 frontend/coverage/
 *.tsbuildinfo
 
+# Launch videos, kept local
+brag-output/
+
 # OS / editor
 .DS_Store
 Thumbs.db

@@ -106,10 +106,16 @@ Vercel proxies `/api/*` to the Render URL in `vercel.json`, so update it there i
 every push to `main`. On Render's free plan the backend sleeps after 15 idle minutes, takes about a minute to wake, and
 loses its SQLite data each time.
 
+Each visitor can start 10 analyses every 10 minutes, and new ones are refused while 20 are waiting or running. The
+limits are constants in `backend/app/services/analysis_service.py`.
+
 ## Running tests
 
+GitHub Actions runs both suites on every push ([`tests.yml`](.github/workflows/tests.yml)). It reports failures but does
+not stop Vercel or Render from deploying.
+
 ```bash
-# Backend – 102 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
+# Backend – 105 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
 cd backend
 .venv/bin/python -m pytest          # Windows: .venv\Scripts\python -m pytest
 
