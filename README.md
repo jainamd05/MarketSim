@@ -107,19 +107,20 @@ every push to `main`. On Render's free plan the backend sleeps after 15 idle min
 loses its SQLite data each time.
 
 Each visitor can start 10 analyses every 10 minutes, and new ones are refused while 20 are waiting or running. The
-limits are constants in `backend/app/services/analysis_service.py`.
+limits are constants in `backend/app/services/analysis_service.py`. `render.yaml` sets `DEMO_MODE=true`, so adding a
+SerpApi key there does not let visitors spend its quota.
 
 ## Running tests
 
-GitHub Actions runs both suites on every push ([`tests.yml`](.github/workflows/tests.yml)). It reports failures but does
-not stop Vercel or Render from deploying.
+GitHub Actions runs both suites on every push ([`tests.yml`](.github/workflows/tests.yml)). Vercel runs
+the frontend tests before each build, and `render.yaml` tells Render to deploy only after the checks pass.
 
 ```bash
-# Backend – 105 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
+# Backend – 106 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
 cd backend
 .venv/bin/python -m pytest          # Windows: .venv\Scripts\python -m pytest
 
-# Frontend – 25 tests (Vitest + React Testing Library) and type-checked production build
+# Frontend – 27 tests (Vitest + React Testing Library) and type-checked production build
 cd frontend
 npm test
 npm run build

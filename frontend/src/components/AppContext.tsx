@@ -17,7 +17,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [configError, setConfigError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<DataMode | null>(null);
   useEffect(() => {
-    api.config().then(setConfig).catch((e: Error) => setConfigError(e.message));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      try {
+        const c = await api.config();
+        if (cancelled) return;
+        setConfig(c);
+        setConfigError(null);
+      } catch (e) {
+        if (cancelled) return;
+        setConfigError((e as Error).message);
+        timer = setTimeout(load, 5000);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
   return <Ctx.Provider value={{ config, configError, viewMode, setViewMode }}>{children}</Ctx.Provider>;
 }

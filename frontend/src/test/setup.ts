@@ -8,6 +8,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Node 25+ defines its own localStorage, undefined by default, which hides jsdom's
+if (!globalThis.localStorage) {
+  const { jsdom } = globalThis as unknown as { jsdom: { window: Window } };
+  Object.defineProperty(globalThis, "localStorage", { value: jsdom.window.localStorage, configurable: true });
+}
+
 // jsdom lacks these browser APIs used by Recharts / Radix
 class ResizeObserverStub {
   observe() {}

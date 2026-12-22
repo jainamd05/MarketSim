@@ -79,6 +79,7 @@ class AnalysisService:
 
     def create(self, profile_id: str, requested_mode: str | None, budget: int | None = None) -> str:
         mode = self.resolve_mode(requested_mode)
+        limit = self.settings.max_serpapi_requests_per_analysis
         with self.db.write() as s:
             prof = s.get(models.BusinessProfileRecord, profile_id)
             if prof is None:
@@ -86,7 +87,7 @@ class AnalysisService:
             prof.status = "confirmed"
             run = models.AnalysisRun(
                 profile_id=profile_id, profile_snapshot=prof.data, mode=mode, status="queued",
-                request_budget=budget or self.settings.max_serpapi_requests_per_analysis,
+                request_budget=min(budget or limit, limit),
                 llm_mode="llm" if self.settings.llm_enabled else "deterministic",
                 fixture_version=self.settings.fixture_version if mode == "demo" else None,
             )

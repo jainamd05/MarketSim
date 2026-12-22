@@ -54,6 +54,11 @@ def test_live_mode_requires_key(client, demo_profile_json):
     assert r.status_code == 404
 
 
+def test_callers_cannot_raise_the_request_budget(client):
+    budgets = [client.get(f"/api/analyses/{run_demo(client, request_budget=n)}").json()["request_budget"] for n in (30, 5)]
+    assert budgets == [12, 5]
+
+
 def test_new_analyses_are_limited_per_visitor(client, demo_profile_json, monkeypatch):
     monkeypatch.setattr(analysis_service, "MAX_PER_CLIENT", 2)
     pid = client.post("/api/profiles", json={"profile": demo_profile_json}).json()["profile"]["id"]

@@ -4,6 +4,10 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
     envVars:
+      # Public host: adding a SerpApi key must not let visitors spend its quota.
+      - key: DEMO_MODE
+        value: "true"
       - key: LIST_ANALYSES
         value: "false"

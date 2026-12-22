@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type {
   AgentEvent, AnalysisStatus, CompetitorsResponse, EvidenceResponse, ReportResponse, StrategiesResponse, TrendsResponse,
 } from "@/lib/types";
@@ -32,6 +32,10 @@ export function useAnalysisProgress(id: string, intervalMs = 900) {
       } catch (e) {
         if (cancelled) return;
         setError((e as Error).message);
+        if (e instanceof ApiError && e.status === 404) {
+          setStatus(null); // the server restarted and lost this run, so polling can never finish
+          return;
+        }
         timer = setTimeout(tick, intervalMs * 3);
       }
     };

@@ -19,7 +19,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
   } catch {
-    throw new ApiError(0, "network_error", "Cannot reach the MarketSim API. Is the backend running on port 8000?");
+    throw new ApiError(0, "network_error", "Cannot reach the MarketSim API. The server may be waking up, so please try again in a minute.");
   }
   const body = await resp.json().catch(() => null);
   if (!resp.ok) {
