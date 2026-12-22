@@ -2,19 +2,31 @@
 DEMO mode reads fixtures and LIVE-mode tests inject httpx.MockTransport."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.db import Database
+from app.db import Base, Database
 from app.main import create_app
 from app.schemas.profile import demo_profile
 
 
+def fresh_database_url(tmp_path: Path) -> str:
+    """A new SQLite file, or the emptied Postgres database in TEST_DATABASE_URL (it is wiped for every test)."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        return f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+    db = Database(url)
+    Base.metadata.drop_all(db.engine)
+    db.dispose()
+    return url
+
+
 def make_settings(tmp_path: Path, **overrides) -> Settings:
-    base = dict(database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}", inline_analysis=True,
+    base = dict(database_url=fresh_database_url(tmp_path), inline_analysis=True,
                 demo_mode="true", serpapi_backoff_base_seconds=0.0, monte_carlo_iterations=1000,
                 llm_provider="none", serpapi_api_key=None)
     base.update(overrides)

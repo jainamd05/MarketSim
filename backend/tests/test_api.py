@@ -98,6 +98,36 @@ def test_simultaneous_requests_cannot_overfill_the_queue(tmp_path, demo_profile_
         c.app.state.db.dispose()
 
 
+def test_interrupted_runs_are_failed_at_startup(client, settings):
+    aid = run_demo(client)
+    db = client.app.state.db
+    with db.write() as s:
+        s.get(models.AnalysisRun, aid).status = "running"
+    create_app(settings, db=db)
+    run = client.get(f"/api/analyses/{aid}").json()
+    assert run["status"] == "failed" and "restarted" in run["error"]
+
+
+def test_only_the_newest_analyses_are_kept_when_capped(tmp_path):
+    with TestClient(create_app(make_settings(tmp_path, max_stored_analyses=2))) as c:
+        first, *newer = [run_demo(c) for _ in range(4)]
+        assert c.get(f"/api/analyses/{first}").status_code == 404
+        assert [c.get(f"/api/analyses/{aid}/report").status_code for aid in newer] == [200, 200, 200]
+        with c.app.state.db.session() as s:
+            for table in models.Base.metadata.sorted_tables:
+                if "analysis_id" in table.c:
+                    assert first not in s.scalars(select(table.c.analysis_id)).all(), table.name
+        c.app.state.db.dispose()
+
+
+def test_longest_free_text_is_stored(client, demo_profile_json):
+    profile = dict(demo_profile_json, category="other", subcategory=None, compare_categories=[],
+                   custom_category="c" * 120, product_focus="p" * 160)
+    aid = run_demo(client, profile)
+    assert client.get(f"/api/analyses/{aid}").json()["status"] in {"completed", "partial"}
+    assert client.get(f"/api/analyses/{aid}/competitors").json()["competitors"]
+
+
 def test_events_pagination_and_dashboard_endpoints(client):
     aid = run_demo(client)
     first = client.get(f"/api/analyses/{aid}/events?after=0").json()

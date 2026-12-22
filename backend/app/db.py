@@ -1,4 +1,4 @@
-"""SQLAlchemy engine/session management (SQLite by default)."""
+"""SQLAlchemy engine/session management (SQLite by default, Postgres through DATABASE_URL)."""
 from __future__ import annotations
 
 import threading
@@ -26,6 +26,8 @@ class Database:
             kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
             if ":memory:" in url or url == "sqlite://":
                 kwargs["poolclass"] = StaticPool
+        else:
+            kwargs["pool_pre_ping"] = True  # hosted Postgres drops connections when it goes idle
         self.engine: Engine = create_engine(url, future=True, **kwargs)
         if url.startswith("sqlite"):
             @event.listens_for(self.engine, "connect")

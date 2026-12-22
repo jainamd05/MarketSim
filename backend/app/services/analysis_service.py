@@ -1,5 +1,5 @@
 """Creates analysis runs, executes the LangGraph workflow on a background thread and
-persists every result to SQLite. No Redis/Celery: a small ThreadPoolExecutor is enough
+persists every result to the database. No Redis/Celery: a small ThreadPoolExecutor is enough
 for a local MVP, and progress is persisted so the browser can poll or stream it."""
 from __future__ import annotations
 
@@ -13,14 +13,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
 
 from app import models
 from app.agents.graph import GRAPH_RECURSION_LIMIT, build_graph
 from app.agents.report import content_hash
 from app.agents.runtime import AnalysisRuntime, EventEmitter
 from app.config import Settings
-from app.db import Database
+from app.db import Base, Database
 from app.llm.adapter import get_llm
 from app.schemas.analysis import SearchOutcome
 from app.serpapi.gateway import FixtureStore, ResponseCache, SerpApiGateway, SyntheticFixtureStore
@@ -31,6 +32,7 @@ log = logging.getLogger("marketsim.service")
 MAX_PER_CLIENT = 10
 WINDOW_SECONDS = 600
 MAX_PENDING = 20
+ACTIVE = ("queued", "running")
 
 
 class AnalysisModeError(ValueError):
@@ -52,6 +54,26 @@ class AnalysisService:
         self.futures: dict[str, Future] = {}
         self.recent: deque[tuple[float, str]] = deque()
         self.admit_lock = threading.Lock()
+        self._fail_interrupted()
+
+    def _fail_interrupted(self) -> None:
+        """Runs live on this process's threads, so any still active at startup can never finish."""
+        run = models.AnalysisRun
+        with self.db.write() as s:
+            s.execute(update(run).where(run.status.in_(ACTIVE)).values(
+                status="failed", current_agent=None, completed_at=datetime.now(timezone.utc),
+                error="The server restarted before this analysis finished. Please run it again."))
+
+    def _delete_oldest(self, s: Session) -> None:
+        keep, run = self.settings.max_stored_analyses, models.AnalysisRun
+        if not keep:
+            return
+        old = s.scalars(select(run.id).where(run.status.not_in(ACTIVE)).order_by(run.created_at.desc()).offset(keep)).all()
+        if old:
+            for table in reversed(Base.metadata.sorted_tables):
+                if "analysis_id" in table.c:
+                    s.execute(delete(table).where(table.c.analysis_id.in_(old)))
+            s.execute(delete(run).where(run.id.in_(old)))
 
     # --------------------------------------------------------------- create
     def resolve_mode(self, requested: str | None) -> str:
@@ -94,6 +116,7 @@ class AnalysisService:
             s.add(run)
             s.flush()
             analysis_id = run.id
+            self._delete_oldest(s)
         if self.settings.inline_analysis:
             self.run(analysis_id)
         else:

@@ -9,5 +9,8 @@ services:
       # Public host: adding a SerpApi key must not let visitors spend its quota.
       - key: DEMO_MODE
         value: "true"
+      # About 0.5 MB each, so this stays inside a free 1 GB database. DATABASE_URL is a secret: set it in the dashboard.
+      - key: MAX_STORED_ANALYSES
+        value: "1000"
       - key: LIST_ANALYSES
         value: "false"

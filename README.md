@@ -90,7 +90,8 @@ into the frontend.
 | `LLM_MODEL` | provider default | e.g. `gpt-4o-mini`, `claude-sonnet-5-5`, `llama-3.3-70b-versatile`, `gemini-2.5-flash`. |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | – | Paid LLM providers. |
 | `GROQ_API_KEY` / `GEMINI_API_KEY` | – | Free-tier-friendly providers (OpenAI-compatible endpoints). |
-| `DATABASE_URL` | `sqlite:///./marketsim.db` | Relative paths resolve from `backend/`. |
+| `DATABASE_URL` | `sqlite:///./marketsim.db` | SQLite (relative paths resolve from `backend/`) or a `postgresql://` URL. |
+| `MAX_STORED_ANALYSES` | `0` | Deletes the oldest finished analyses beyond this many; `0` keeps everything. |
 | `LIST_ANALYSES` | `true` | `false` hides the recent-analyses list; use it on a public host. |
 | `CORS_ORIGINS` | `http://localhost:5173,…` | Allowed browser origins. |
 
@@ -106,6 +107,10 @@ Vercel proxies `/api/*` to the Render URL in `vercel.json`, so update it there i
 every push to `main`. On Render's free plan the backend sleeps after 15 idle minutes, takes about a minute to wake, and
 loses its SQLite data each time.
 
+To keep data, set `DATABASE_URL` in the Render dashboard to a Postgres database in the same region as the Render service;
+each analysis makes hundreds of small database calls, so a distant database makes it very slow. Tables are created at
+startup but never altered, so a later change to `backend/app/models.py` needs a manual migration.
+
 Each visitor can start 10 analyses every 10 minutes, and new ones are refused while 20 are waiting or running. The
 limits are constants in `backend/app/services/analysis_service.py`. `render.yaml` sets `DEMO_MODE=true`, so adding a
 SerpApi key there does not let visitors spend its quota.
@@ -116,7 +121,7 @@ GitHub Actions runs both suites on every push ([`tests.yml`](.github/workflows/t
 the frontend tests before each build, and `render.yaml` tells Render to deploy only after the checks pass.
 
 ```bash
-# Backend – 106 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
+# Backend – 109 tests (pytest + FastAPI TestClient; no network: fixtures + httpx.MockTransport)
 cd backend
 .venv/bin/python -m pytest          # Windows: .venv\Scripts\python -m pytest
 

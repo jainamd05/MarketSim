@@ -174,6 +174,10 @@ def _classify_web(obs: Observation, focus_terms: list[str]) -> tuple[str, str]:
     return "reference", f"Website returned for '{obs.query}' without a clear product-focus match."
 
 
+def competitor_order(relation: str, evidence_refs: list[str], name: str) -> tuple[int, int, str]:
+    return {"direct": 0, "marketplace": 1, "reference": 2}[relation], -len(evidence_refs), name.lower()
+
+
 def build_competitors(listings: list[Listing], observations: list[Observation], focus_terms: dict[str, list[str]],
                       price_groups: dict[str, PriceGroupStats]) -> list[CompetitorEntry]:
     entries: dict[str, CompetitorEntry] = {}
@@ -308,5 +312,4 @@ def build_competitors(listings: list[Listing], observations: list[Observation], 
                                        evidence_refs=e.evidence_refs[:2]))
         e.tags = tags
 
-    order = {"direct": 0, "marketplace": 1, "reference": 2}
-    return sorted(entries.values(), key=lambda c: (order[c.relation], -len(c.evidence_refs), c.name.lower()))
+    return sorted(entries.values(), key=lambda c: competitor_order(c.relation, c.evidence_refs, c.name))

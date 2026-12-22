@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./marketsim.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Delete the oldest finished analyses beyond this many, for hosts with limited storage. 0 keeps everything.
+    max_stored_analyses: int = Field(default=0, ge=0)
+
     # GET /api/analyses shows every visitor's runs; set to false on a public host.
     list_analyses: bool = True
 

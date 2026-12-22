@@ -2,6 +2,8 @@
 
 No API secrets are ever stored: SearchRequest.params is sanitised by the gateway
 before persistence and the cache key is computed without the api_key.
+
+Text from visitors or providers uses Text: Postgres rejects values longer than String(n), SQLite does not.
 """
 from __future__ import annotations
 
@@ -45,11 +47,11 @@ class AnalysisRun(Base):
     profile_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON)
     mode: Mapped[str] = mapped_column(String(8))  # live | demo
     status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|completed|partial|failed
-    llm_mode: Mapped[str] = mapped_column(String(32), default="deterministic")
+    llm_mode: Mapped[str] = mapped_column(Text, default="deterministic")
     request_budget: Mapped[int] = mapped_column(Integer, default=12)
     requests_used: Mapped[int] = mapped_column(Integer, default=0)
     cache_hits: Mapped[int] = mapped_column(Integer, default=0)
-    fixture_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    fixture_version: Mapped[str | None] = mapped_column(Text, nullable=True)
     current_agent: Mapped[str | None] = mapped_column(String(64), nullable=True)
     plan: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Aggregated, non-tabular agent outputs (price groups, trend summaries, news/risks, usage).
@@ -113,11 +115,11 @@ class EvidenceSource(Base):
     country: Mapped[str | None] = mapped_column(String(8), nullable=True)
     title: Mapped[str] = mapped_column(Text, default="")
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    source_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     classification: Mapped[str] = mapped_column(String(48))
     freshness: Mapped[str] = mapped_column(String(24))
     data_origin: Mapped[str] = mapped_column(String(16))
-    published_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    published_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     normalized: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     original: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
@@ -128,8 +130,8 @@ class Competitor(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     analysis_id: Mapped[str] = mapped_column(ForeignKey("analysis_runs.id"), index=True)
-    key: Mapped[str] = mapped_column(String(128))
-    name: Mapped[str] = mapped_column(String(256))
+    key: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
     relation: Mapped[str] = mapped_column(String(32))
     data: Mapped[dict[str, Any]] = mapped_column(JSON)
 
@@ -140,11 +142,11 @@ class ProductListing(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     analysis_id: Mapped[str] = mapped_column(ForeignKey("analysis_runs.id"), index=True)
     evidence_ref: Mapped[str] = mapped_column(String(32))
-    competitor_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    focus: Mapped[str] = mapped_column(String(64))
+    competitor_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    focus: Mapped[str] = mapped_column(Text)
     country: Mapped[str] = mapped_column(String(8))
     title: Mapped[str] = mapped_column(Text)
-    merchant: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    merchant: Mapped[str | None] = mapped_column(Text, nullable=True)
     price: Mapped[float | None] = mapped_column(Float, nullable=True)
     currency: Mapped[str | None] = mapped_column(String(8), nullable=True)
     unit_price: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -158,10 +160,10 @@ class TrendObservation(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     analysis_id: Mapped[str] = mapped_column(ForeignKey("analysis_runs.id"), index=True)
     evidence_ref: Mapped[str] = mapped_column(String(32))
-    query: Mapped[str] = mapped_column(String(256))
+    query: Mapped[str] = mapped_column(Text)
     geo: Mapped[str] = mapped_column(String(16))
     date_range: Mapped[str] = mapped_column(String(32))
-    point_label: Mapped[str] = mapped_column(String(64))
+    point_label: Mapped[str] = mapped_column(Text)
     timestamp: Mapped[int | None] = mapped_column(Integer, nullable=True)
     value: Mapped[float | None] = mapped_column(Float, nullable=True)
     partial: Mapped[bool] = mapped_column(Boolean, default=False)

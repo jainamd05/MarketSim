@@ -2,7 +2,8 @@
 
 MarketSim is a small monorepo: a FastAPI backend that owns all research, simulation and persistence, and a
 React frontend that only renders results and collects inputs. There are no extra services (no Redis, Celery or
-queues); long-running analyses run on an in-process thread pool and persist progress to SQLite.
+queues); long-running analyses run on an in-process thread pool and persist progress to SQLite, or to
+Postgres when `DATABASE_URL` points to one.
 
 ```
 ┌──────────────┐  /api (JSON)   ┌──────────────────────────────────────────────────────────────────────┐

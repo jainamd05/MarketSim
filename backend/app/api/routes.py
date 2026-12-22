@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app import models
 from app.agents.runtime import AGENT_LABELS
+from app.intelligence.competitors import competitor_order
 from app.llm.adapter import DEFAULT_MODELS
 from app.onboarding import registry
 from app.schemas.analysis import Strategy
@@ -191,12 +192,15 @@ def get_competitors(analysis_id: str, request: Request) -> dict[str, Any]:
     with _db(request).session() as s:
         run = _run_or_404(s, analysis_id)
         _require_finished(run)
-        comps = s.scalars(select(models.Competitor).where(models.Competitor.analysis_id == analysis_id)).all()
-        listings = s.scalars(select(models.ProductListing).where(models.ProductListing.analysis_id == analysis_id)).all()
+        comps = sorted(s.scalars(select(models.Competitor).where(models.Competitor.analysis_id == analysis_id)),
+                       key=lambda c: competitor_order(c.data["relation"], c.data["evidence_refs"], c.name))
+        listings = s.scalars(select(models.ProductListing).where(models.ProductListing.analysis_id == analysis_id)
+                             .order_by(models.ProductListing.evidence_ref)).all()
         groups = (run.results or {}).get("price_groups", {})
         product_details = [{"ref": e.ref, "title": e.title, "url": e.source_url, **e.normalized} for e in s.scalars(
             select(models.EvidenceSource).where(models.EvidenceSource.analysis_id == analysis_id,
-                                                models.EvidenceSource.kind == "product_detail")).all()]
+                                                models.EvidenceSource.kind == "product_detail")
+            .order_by(models.EvidenceSource.ref)).all()]
         countries = sorted({l.country for l in listings} | {c for x in comps for c in x.data.get("countries", [])})
         return {"analysis_id": analysis_id, "mode": run.mode, "countries": countries,
                 "competitors": [c.data for c in comps], "listings": [l.data for l in listings],
